@@ -487,13 +487,13 @@ export function OverviewView({
           </section>
 
           {/* Travel Scrapbook Keepsake Strip + Quick Wrap-Up Action */}
-          <section className="rounded-2xl bg-[#1E3A8A] text-white border-2 border-[#3B82F6]/50 shadow-xl p-5 sm:p-6 space-y-4">
+          <section className="rounded-2xl bg-[#B0A8F6] text-[#211934] border-2 border-[#8C80E8]/50 shadow-xl p-5 sm:p-6 space-y-4">
             <div className="flex items-center justify-between gap-4">
               <div>
-                <h3 className="font-display text-base font-semibold text-white">
+                <h3 className="font-display text-base font-semibold text-[#211934]">
                   Ready to wrap up?
                 </h3>
-                <p className="text-xs text-blue-200 mt-0.5">
+                <p className="text-xs text-[#4A426E] mt-0.5">
                   Review category charts and settle with minimized transfers.
                 </p>
               </div>
@@ -508,7 +508,7 @@ export function OverviewView({
               </button>
             </div>
 
-            <div className="pt-4 border-t border-blue-900/60 flex items-center gap-4 overflow-x-auto pb-2 scrollbar-thin">
+            <div className="pt-4 border-t border-[#988FEF]/60 flex items-center gap-4 overflow-x-auto pb-2 scrollbar-thin">
               <PolaroidMemoryCard
                 src={SKYLINE_FLIGHT_PHOTO}
                 alt="Tokyo upward cityscape view framing an airplane"
