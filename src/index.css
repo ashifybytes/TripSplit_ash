@@ -1,0 +1,257 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-display: 'Fraunces', Georgia, serif;
+    --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    --ink-primary: #261B15;
+    --ink-muted: #66574C;
+    --paper-cream: rgba(253, 249, 241, 0.94);
+    --paper-kraft: rgba(244, 234, 214, 0.93);
+    --paper-border: #D9C9B0;
+    --paper-hairline: #EAE0CE;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    background-color: #F4E7D4;
+    color: var(--ink-primary);
+  }
+
+  body {
+    min-height: 100vh;
+    background: linear-gradient(
+      175deg,
+      #F7EDE0 0%,
+      #F5DDD4 45%,
+      #EFE1CE 100%
+    );
+    background-attachment: fixed;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+    letter-spacing: -0.015em;
+  }
+
+  .font-mono-num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.text-balance {
+  text-wrap: balance;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Layered Scrapbook Paper, Kraft Desk, & Tactile Ticket Surfaces */
+@layer components {
+  .scrapbook-paper,
+  .pinterest-card {
+    background-color: rgba(253, 249, 241, 0.94);
+    background-image: radial-gradient(rgba(162, 134, 102, 0.06) 1px, transparent 0);
+    background-size: 20px 20px;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid #D9C9B0;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.92),
+      0 14px 28px -18px rgba(64, 41, 23, 0.34),
+      0 2px 6px -2px rgba(64, 41, 23, 0.12);
+  }
+
+  .kraft-strip,
+  .pinterest-toolbar {
+    background-color: rgba(244, 233, 214, 0.93);
+    background-image: radial-gradient(rgba(128, 98, 66, 0.08) 1px, transparent 0);
+    background-size: 16px 16px;
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid #D2BE9E;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 252, 245, 0.85),
+      0 10px 22px -14px rgba(64, 41, 23, 0.3);
+  }
+
+  .scrapbook-inset,
+  .pinterest-inset {
+    background-color: #F7EFE0;
+    border: 1px solid #DFD0B7;
+  }
+
+  .notebook-spread {
+    background-color: #FDF9F0;
+    background-image: repeating-linear-gradient(
+      to bottom,
+      transparent 0px,
+      transparent 31px,
+      rgba(167, 192, 214, 0.32) 31px,
+      rgba(167, 192, 214, 0.32) 32px
+    );
+  }
+
+  /* Perforated Boarding-Pass Primary CTA */
+  .btn-ticket-coral,
+  .btn-sunset {
+    background: linear-gradient(135deg, #D04B3A 0%, #BD384B 56%, #9E2A48 100%);
+    color: #FFFDF9;
+    border: 1px dashed rgba(255, 244, 232, 0.55);
+    outline: 2px solid #B53646;
+    outline-offset: -3px;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 241, 230, 0.38),
+      0 8px 18px -8px rgba(138, 36, 48, 0.58);
+    transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 150ms cubic-bezier(0.16, 1, 0.3, 1),
+      filter 150ms ease;
+  }
+  .btn-ticket-coral:hover:not(:disabled),
+  .btn-sunset:hover:not(:disabled) {
+    filter: brightness(1.06);
+    transform: translateY(-1px) rotate(-0.4deg);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 245, 235, 0.48),
+      0 12px 22px -8px rgba(138, 36, 48, 0.65);
+  }
+  .btn-ticket-coral:active:not(:disabled),
+  .btn-sunset:active:not(:disabled) {
+    transform: translateY(0) rotate(0deg);
+  }
+
+  /* Midnight Passport-Ink Ticket Button */
+  .btn-ticket-ink,
+  .btn-starlight {
+    background: linear-gradient(135deg, #1E293B 0%, #2B2440 60%, #3E253D 100%);
+    color: #FDF8EE;
+    border: 1px dashed rgba(246, 218, 168, 0.48);
+    outline: 2px solid #26223A;
+    outline-offset: -3px;
+    box-shadow:
+      inset 0 1px 0 rgba(248, 224, 180, 0.25),
+      0 7px 16px -6px rgba(32, 24, 44, 0.45);
+    transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 150ms cubic-bezier(0.16, 1, 0.3, 1),
+      filter 150ms ease;
+  }
+  .btn-ticket-ink:hover:not(:disabled),
+  .btn-starlight:hover:not(:disabled) {
+    filter: brightness(1.1);
+    transform: translateY(-1px);
+    box-shadow:
+      inset 0 1px 0 rgba(248, 224, 180, 0.35),
+      0 10px 20px -6px rgba(32, 24, 44, 0.55);
+  }
+  .btn-ticket-ink:active:not(:disabled),
+  .btn-starlight:active:not(:disabled) {
+    transform: translateY(0);
+  }
+
+  /* Vintage Horizon Teal Stamp CTA */
+  .btn-ticket-teal,
+  .btn-horizon {
+    background: linear-gradient(135deg, #0F766E 0%, #0D6B63 60%, #115E59 100%);
+    color: #FFFDF9;
+    border: 1px dashed rgba(214, 245, 238, 0.5);
+    outline: 2px solid #0E6860;
+    outline-offset: -3px;
+    box-shadow:
+      inset 0 1px 0 rgba(214, 245, 238, 0.32),
+      0 8px 16px -6px rgba(15, 118, 110, 0.44);
+    transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 150ms cubic-bezier(0.16, 1, 0.3, 1),
+      filter 150ms ease;
+  }
+  .btn-ticket-teal:hover:not(:disabled),
+  .btn-horizon:hover:not(:disabled) {
+    filter: brightness(1.07);
+    transform: translateY(-1px);
+  }
+  .btn-ticket-teal:active:not(:disabled),
+  .btn-horizon:active:not(:disabled) {
+    transform: translateY(0);
+  }
+
+  /* Tactile Cream / Kraft Tag Button */
+  .btn-kraft-tag,
+  .btn-rose-glass {
+    background: linear-gradient(180deg, #FFFDF7 0%, #F4E9D6 100%);
+    color: #2A1F18;
+    border: 1px solid #CBB799;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.92),
+      0 2px 6px -2px rgba(64, 41, 23, 0.16);
+    transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1),
+      background 150ms ease,
+      border-color 150ms ease;
+  }
+  .btn-kraft-tag:hover:not(:disabled),
+  .btn-rose-glass:hover:not(:disabled) {
+    background: linear-gradient(180deg, #FFFDF9 0%, #EAD9BE 100%);
+    border-color: #B49A74;
+    transform: translateY(-1px);
+  }
+  .btn-kraft-tag:active:not(:disabled),
+  .btn-rose-glass:active:not(:disabled) {
+    transform: translateY(0);
+  }
+
+  /* Airmail Bordered Stamp CTA */
+  .btn-airmail {
+    background-color: #FFFDF8;
+    color: #1F2A44;
+    border: 2px solid transparent;
+    background-image:
+      linear-gradient(#FFFDF8, #FFFDF8),
+      repeating-linear-gradient(
+        -45deg,
+        #C84B31 0px,
+        #C84B31 6px,
+        #FFFDF8 6px,
+        #FFFDF8 10px,
+        #1F2A44 10px,
+        #1F2A44 16px,
+        #FFFDF8 16px,
+        #FFFDF8 20px
+      );
+    background-origin: border-box;
+    background-clip: padding-box, border-box;
+    box-shadow: 0 6px 14px -6px rgba(45, 32, 20, 0.36);
+    transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 150ms ease;
+  }
+  .btn-airmail:hover:not(:disabled) {
+    transform: translateY(-1px) rotate(0.4deg);
+    box-shadow: 0 10px 18px -6px rgba(45, 32, 20, 0.45);
+  }
+  .btn-airmail:active:not(:disabled) {
+    transform: translateY(0);
+  }
+
+  .btn-twilight-glass {
+    background: linear-gradient(180deg, rgba(255, 250, 240, 0.22) 0%, rgba(255, 240, 224, 0.12) 100%);
+    color: #FFFDF8;
+    border: 1px dashed rgba(255, 236, 214, 0.55);
+    box-shadow: inset 0 1px 0 rgba(255, 248, 236, 0.28);
+    transition: background 150ms ease, border-color 150ms ease, transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .btn-twilight-glass:hover:not(:disabled) {
+    background: linear-gradient(180deg, rgba(255, 250, 240, 0.3) 0%, rgba(255, 240, 224, 0.18) 100%);
+    border-color: rgba(255, 244, 224, 0.8);
+    transform: translateY(-1px);
+  }
+}
