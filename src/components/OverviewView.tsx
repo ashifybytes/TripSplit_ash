@@ -15,9 +15,13 @@ import {
 import {
   DESK_FLATLAY_PHOTO,
   DREAM_ROAD_POSTER,
+  NEW_YORK_SKYLINE_DUSK,
   PLANE_WINDOW_PHOTO,
   SCRAPBOOK_COLLAGE_PHOTO,
   SKYLINE_FLIGHT_PHOTO,
+  TRAVEL_COLLAGE_STAMPS,
+  VINTAGE_MAP_STAMPS,
+  VINTAGE_MAP_STEAMBOAT,
 } from '../lib/travelMedia.ts';
 import { formatMoney } from '../shared/accounting.ts';
 import type { TripFinancialReport } from '../shared/accounting.ts';
@@ -483,13 +487,13 @@ export function OverviewView({
           </section>
 
           {/* Travel Scrapbook Keepsake Strip + Quick Wrap-Up Action */}
-          <section className="scrapbook-paper rounded-2xl p-5 sm:p-6 space-y-4">
+          <section className="rounded-2xl bg-[#1E3A8A] text-white border-2 border-[#3B82F6]/50 shadow-xl p-5 sm:p-6 space-y-4">
             <div className="flex items-center justify-between gap-4">
               <div>
-                <h3 className="font-display text-sm font-semibold text-[#261B15]">
+                <h3 className="font-display text-base font-semibold text-white">
                   Ready to wrap up?
                 </h3>
-                <p className="text-xs text-[#66574C] mt-0.5">
+                <p className="text-xs text-blue-200 mt-0.5">
                   Review category charts and settle with minimized transfers.
                 </p>
               </div>
@@ -504,30 +508,46 @@ export function OverviewView({
               </button>
             </div>
 
-            <div className="pt-3 border-t border-[#EAE0CE] flex items-center justify-between gap-3 overflow-x-auto pb-1">
-              <PolaroidMemoryCard
-                src={SCRAPBOOK_COLLAGE_PHOTO}
-                alt="Vintage compass, passport stamps, and stacked leather suitcases"
-                caption="Stamps"
-                tilt="-rotate-2"
-                tapeTone="ochre"
-                sizeClass="w-16 h-14"
-              />
+            <div className="pt-4 border-t border-blue-900/60 flex items-center gap-4 overflow-x-auto pb-2 scrollbar-thin">
               <PolaroidMemoryCard
                 src={SKYLINE_FLIGHT_PHOTO}
-                alt="Airplane flying across city skyline"
-                caption="Flyover"
-                tilt="rotate-2"
-                tapeTone="navy"
-                sizeClass="w-16 h-14"
+                alt="Tokyo upward cityscape view framing an airplane"
+                caption="Tokyo"
+                tilt="-rotate-3"
+                tapeTone="ochre"
+                sizeClass="w-28 h-32"
               />
               <PolaroidMemoryCard
-                src={DREAM_ROAD_POSTER}
-                alt="Pink convertible driving along coastal sunset"
-                caption="Coast"
-                tilt="-rotate-1"
+                src={TRAVEL_COLLAGE_STAMPS}
+                alt="Travel stamp collage and passport"
+                caption="Global"
+                tilt="rotate-2"
                 tapeTone="coral"
-                sizeClass="w-16 h-14"
+                sizeClass="w-28 h-32"
+              />
+              <PolaroidMemoryCard
+                src={VINTAGE_MAP_STAMPS}
+                alt="Vintage map stamps and air mail"
+                caption="Stamps"
+                tilt="-rotate-1"
+                tapeTone="sage"
+                sizeClass="w-28 h-32"
+              />
+              <PolaroidMemoryCard
+                src={PLANE_WINDOW_PHOTO}
+                alt="Airplane window glowing with golden sunset over clouds"
+                caption="Window Seat"
+                tilt="rotate-3"
+                tapeTone="navy"
+                sizeClass="w-28 h-32"
+              />
+              <PolaroidMemoryCard
+                src={SCRAPBOOK_COLLAGE_PHOTO}
+                alt="Vintage compass and suitcases"
+                caption="Keepsake"
+                tilt="-rotate-2"
+                tapeTone="ochre"
+                sizeClass="w-28 h-32"
               />
             </div>
           </section>

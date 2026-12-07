@@ -34,6 +34,18 @@ export const SUNSET_WAVES_PHOTO =
 export const STARRY_VAN_PHOTO =
   '/assets/aistudio/WhatsApp_Image_2026-12-07_at_3.20.10_PM_9b22b363.jpeg';
 
+export const VINTAGE_MAP_STEAMBOAT =
+  '/assets/aistudio/image_c7472842.png';
+
+export const NEW_YORK_SKYLINE_DUSK =
+  '/assets/aistudio/image__1__ae12e999.png';
+
+export const VINTAGE_MAP_STAMPS =
+  '/assets/aistudio/download__4__7b976bf3.jpg';
+
+export const TRAVEL_COLLAGE_STAMPS =
+  '/assets/aistudio/download__3__c62bcc7f.jpg';
+
 export const TRAVEL_BACKDROPS: TravelBackdrop[] = [
   {
     id: 'dreamRoad',
