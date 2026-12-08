@@ -8,6 +8,7 @@ import {
   Plus,
   RefreshCw,
   RotateCcw,
+  Sparkles,
   Ticket,
   UserCheck,
   X,
@@ -39,6 +40,33 @@ import {
   TripSettingsModal,
 } from './components/TripModals.tsx';
 
+const KNOWN_TRIPS_STORAGE_KEY = 'tripsplit_known_trip_ids_v1';
+const DEMO_TRIP_ID = 'trip_amalfi_2026';
+
+function readKnownTripIds(): string[] {
+  try {
+    const raw = window.localStorage.getItem(KNOWN_TRIPS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((id): id is string => typeof id === 'string' && id.trim().length > 0);
+  } catch {
+    return [];
+  }
+}
+
+function rememberTripId(tripId: string): string[] {
+  const current = readKnownTripIds();
+  if (current.includes(tripId)) return current;
+  const next = [...current, tripId];
+  try {
+    window.localStorage.setItem(KNOWN_TRIPS_STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage quota or private mode errors
+  }
+  return next;
+}
+
 function TripLoadingSkeleton() {
   return (
     <div className="space-y-8 animate-pulse" aria-label="Loading trip workspace">
@@ -67,6 +95,7 @@ export default function App() {
   const [displayCurrencyByTrip, setDisplayCurrencyByTrip] = useState<Record<string, CurrencyCode>>({});
   const [customFxRateInputs, setCustomFxRateInputs] = useState<Record<string, string>>({});
   const [applyingCurrency, setApplyingCurrency] = useState(false);
+  const [loadingDemoTrip, setLoadingDemoTrip] = useState(false);
 
   const [activeTab, setActiveTab] = useState<AppTab>('overview');
   const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState(false);
@@ -103,11 +132,21 @@ export default function App() {
     setLoading(true);
     setLoadError(null);
     try {
+      const knownIds = readKnownTripIds();
+      if (knownIds.length === 0) {
+        setTrips([]);
+        setActiveTripId(null);
+        return;
+      }
+
       const list = await api.fetchTrips();
-      setTrips(list);
+      const allowedSet = new Set(knownIds);
+      const filtered = list.filter((t) => allowedSet.has(t.id));
+
+      setTrips(filtered);
       setActiveTripId((prev) => {
-        if (prev && list.some((t) => t.id === prev)) return prev;
-        return list[0]?.id ?? null;
+        if (prev && filtered.some((t) => t.id === prev)) return prev;
+        return filtered[0]?.id ?? null;
       });
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : 'Unable to load trips.');
@@ -162,12 +201,31 @@ export default function App() {
     Number.isFinite(parsedFxRate) && parsedFxRate > 0 ? parsedFxRate : defaultFxRate;
 
   const applyUpdatedTrip = useCallback((updated: Trip) => {
+    rememberTripId(updated.id);
     setTrips((prev) => {
       const exists = prev.some((t) => t.id === updated.id);
       if (!exists) return [updated, ...prev];
       return prev.map((t) => (t.id === updated.id ? updated : t));
     });
   }, []);
+
+  async function handleLoadDemoTrip() {
+    setLoadingDemoTrip(true);
+    setActionError(null);
+    try {
+      const demoTrip = await api.fetchTrip(DEMO_TRIP_ID);
+      rememberTripId(demoTrip.id);
+      applyUpdatedTrip(demoTrip);
+      setActiveTripId(demoTrip.id);
+      setActiveTab('overview');
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : 'Could not load the sample demo trip.'
+      );
+    } finally {
+      setLoadingDemoTrip(false);
+    }
+  }
 
   // Real-time sync for active trip (Supabase Realtime, SSE, or local fallback)
   useEffect(() => {
@@ -582,6 +640,15 @@ export default function App() {
                 className="btn-kraft-tag min-h-[44px] px-5 py-2.5 rounded-xl text-sm font-semibold cursor-pointer"
               >
                 Join with Code
+              </button>
+              <button
+                type="button"
+                onClick={handleLoadDemoTrip}
+                disabled={loadingDemoTrip}
+                className="btn-ticket-teal min-h-[44px] px-5 py-2.5 rounded-xl text-sm font-semibold inline-flex items-center gap-1.5 disabled:opacity-60 cursor-pointer"
+              >
+                <Sparkles className="w-4 h-4" aria-hidden="true" />
+                <span>{loadingDemoTrip ? 'Loading Demo...' : 'Load Demo Trip'}</span>
               </button>
             </div>
           </section>
