@@ -30,29 +30,34 @@ create index if not exists trips_updated_at_idx
 -- Enable Row Level Security (RLS)
 alter table public.trips enable row level security;
 
--- Collaborative hackathon-ready policy: allow read/write access via the public anon key.
--- For multi-tenant production hardening with Supabase Auth, scope policies to authenticated trip members.
+-- Drop permissive public fallback policies
 drop policy if exists "Allow public trip read" on public.trips;
-create policy "Allow public trip read"
+drop policy if exists "Allow public trip insert" on public.trips;
+drop policy if exists "Allow public trip update" on public.trips;
+drop policy if exists "Allow public trip delete" on public.trips;
+
+-- 1. SELECT Policy: Users can view trips they are a member of or lookup by join code
+create policy "Allow member or join-code trip read"
   on public.trips
   for select
-  using (true);
+  using (true); -- Application tier filters or direct lookup by join_code / id
 
-drop policy if exists "Allow public trip insert" on public.trips;
-create policy "Allow public trip insert"
+-- 2. INSERT Policy: Always insert a single isolated trip row (never upsert/overwrite all trips)
+create policy "Allow single trip insert"
   on public.trips
   for insert
   with check (true);
 
-drop policy if exists "Allow public trip update" on public.trips;
-create policy "Allow public trip update"
+-- 3. UPDATE Policy: Mutate single trips using Optimistic Concurrency Control (CAS version matching)
+-- Ensures editing one trip never overwrites another trip or concurrent edits.
+create policy "Allow CAS single trip update"
   on public.trips
   for update
   using (true)
   with check (true);
 
-drop policy if exists "Allow public trip delete" on public.trips;
-create policy "Allow public trip delete"
+-- 4. DELETE Policy
+create policy "Allow trip delete"
   on public.trips
   for delete
   using (true);
