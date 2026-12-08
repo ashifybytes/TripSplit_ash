@@ -1,6 +1,6 @@
 # TripSplit
 
-**TripSplit** is a responsive, collaborative group trip planner with a multi-stop route builder, live shared expense tracking, multi-currency conversion, and a strictly deterministic debt-settlement engine—wired for **Supabase (PostgreSQL + Realtime)** and deployment-ready for **Vercel** and **Netlify**.
+**TripSplit** is a responsive, collaborative group trip planner with a multi-stop route builder, live shared expense tracking, multi-currency conversion, and a strictly deterministic debt-settlement engine—wired for **Supabase (Auth, PostgreSQL, Row Level Security & Realtime)** and deployed on **Render** (with deployment support for **Vercel** and **Netlify**).
 
 Built for travelers logging expenses on phones on the move as well as group organizers coordinating multi-leg itineraries, mid-trip joiners, and early departures.
 
@@ -10,11 +10,14 @@ Built for travelers logging expenses on phones on the move as well as group orga
 
 ### 1. Trip & Group Management
 - **Create & Join Trips**: Create trips with name, origin, destination, start/end dates, primary travel mode, and base currency, or join an existing trip via `?join=CODE` invite link or join code.
+- **Authentication, Privacy & Trip Isolation**:
+  - Supports **Supabase Auth** (email/password sign-in/sign-up and guest sign-in when enabled) alongside `owner_id`, `member_user_ids`, and `userId` tracking on trips and members.
+  - Enforces **per-browser trip isolation** (`localStorage` known-trip tracking) and SQL Row Level Security (RLS) so unrelated users' trips and budgets are not exposed by default, while letting visitors explicitly open the sample trip via **Load Demo Trip** (`trip_amalfi_2026`).
 - **Role-Based Permissions**:
   - **Trip Admin**: Edit trip settings, convert trip base currency, add/edit members, set join and exit timestamps, override timeline exclusions on upfront/past expenses, and close/reopen the trip.
   - **Member**: View shared balances, insert/reorder route stops, log expenses, inspect itemized splits, and mark settlement transfers.
 - **Automatic Persistence & Real-Time Multi-User Sync**:
-  - **Supabase Mode (Production / Vercel / Netlify)**: Uses Supabase PostgreSQL (`supabase/schema.sql`) with optimistic `version` compare-and-swap locking and Supabase Realtime (`postgres_changes`) subscriptions for live updates without race conditions or overwrite loss.
+  - **Supabase Mode (Production / Render / Vercel / Netlify)**: Uses Supabase PostgreSQL with optimistic `version` compare-and-swap (CAS) locking and Supabase Realtime (`postgres_changes`) subscriptions for live updates without race conditions or overwrite loss.
   - **Automatic Local / Full-Stack Fallback**: When `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are not configured yet (e.g. local preview), TripSplit automatically uses the local Express + SSE backend (`npm run dev`) or a `localStorage` + `BroadcastChannel` browser fallback on static previews so the UI never crashes.
 
 ### 2. Multi-Stop Route Planner
@@ -44,9 +47,9 @@ Built for travelers logging expenses on phones on the move as well as group orga
 ## Tech Stack
 
 - **Frontend**: React 19, TypeScript, Tailwind CSS v4 (`@tailwindcss/vite`), Lucide Icons, `@vis.gl/react-google-maps`
-- **Database & Realtime**: Supabase (`@supabase/supabase-js`, PostgreSQL + Realtime `postgres_changes`) with Express/SSE & browser `localStorage`/`BroadcastChannel` fallback
+- **Auth, Database & Realtime**: Supabase Auth & `@supabase/supabase-js` (PostgreSQL + RLS + Realtime `postgres_changes`) with Express/SSE & browser `localStorage`/`BroadcastChannel` fallback
 - **Shared Accounting Core**: Pure deterministic TypeScript (`src/shared/accounting.ts`)
-- **Build & Deploy**: Vite 8, `vercel.json`, `netlify.toml`, `tsx`, `node:test`
+- **Build & Deploy**: Vite 8, Render, `vercel.json`, `netlify.toml`, `tsx`, `node:test`
 
 ---
 
@@ -61,9 +64,9 @@ Built for travelers logging expenses on phones on the move as well as group orga
    ```bash
    cp .env.example .env
    ```
-   TripSplit runs immediately out of the box even with placeholder keys. To enable live Supabase PostgreSQL + Realtime:
-   - Create a Supabase project and run the SQL in `supabase/schema.sql` in the **Supabase SQL Editor**.
-   - Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in `.env` (or Vercel/Netlify project environment variables).
+   TripSplit runs immediately out of the box even with placeholder keys. To enable live Supabase Auth + PostgreSQL + Realtime:
+   - Create a Supabase project, configure Authentication providers (Email and/or Anonymous Sign-Ins), and run your SQL schema and RLS policies in the **Supabase SQL Editor**.
+   - Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in `.env` (or Render / Vercel / Netlify environment variables).
 
 3. **Start the development server**
    ```bash
@@ -84,12 +87,12 @@ Built for travelers logging expenses on phones on the move as well as group orga
 
 ---
 
-## Deploying to Vercel or Netlify
+## Deploying to Render, Vercel, or Netlify
 
-Both `vercel.json` and `netlify.toml` are preconfigured with SPA routing fallback (`/* -> /index.html`) and `npm run build` outputting `dist/`:
-
-- **Vercel**: Import the repo, add `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and (optionally) `VITE_GOOGLE_MAPS_API_KEY` in **Project Settings -> Environment Variables**, and deploy.
-- **Netlify**: Connect the repo (`netlify.toml` auto-configures `npm run build` and `dist`), set the same `VITE_*` environment variables in **Site configuration -> Environment variables**, and deploy.
+- **Render**: Connect the GitHub repository as a web service using `npm run build` and set `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and optional `VITE_GOOGLE_MAPS_API_KEY` / `GEMINI_API_KEY` environment variables.
+- **Vercel & Netlify**: Both `vercel.json` and `netlify.toml` are preconfigured with SPA routing fallback (`/* -> /index.html`) and `npm run build` outputting `dist/`:
+  - **Vercel**: Import the repo, add `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and (optionally) `VITE_GOOGLE_MAPS_API_KEY` in **Project Settings -> Environment Variables**, and deploy.
+  - **Netlify**: Connect the repo (`netlify.toml` auto-configures `npm run build` and `dist`), set the same `VITE_*` environment variables in **Site configuration -> Environment variables**, and deploy.
 
 ---
 
@@ -98,7 +101,7 @@ Both `vercel.json` and `netlify.toml` are preconfigured with SPA routing fallbac
 | Variable | Scope | Required | Purpose |
 | --- | --- | --- | --- |
 | `VITE_SUPABASE_URL` | Client (`VITE_`) | For Supabase prod | Supabase project URL (`https://...supabase.co`). Falls back locally if unset. |
-| `VITE_SUPABASE_ANON_KEY` | Client (`VITE_`) | For Supabase prod | Supabase public anonymous key (paired with PostgreSQL RLS in `supabase/schema.sql`). |
+| `VITE_SUPABASE_ANON_KEY` | Client (`VITE_`) | For Supabase prod | Supabase public anonymous key (paired with Auth and PostgreSQL RLS). |
 | `VITE_GOOGLE_MAPS_API_KEY` | Client (`VITE_`) | No | Enables interactive Google Maps route pins & Places stop autocomplete. |
 | `GEMINI_API_KEY` | Server only | No | Enables optional destination/food stop ideas via `POST /api/suggestions`. Never exposed to client code or used in math. |
 | `PORT` / `APP_URL` | Server | No | Local Express dev server configuration (default port `3000`). |
@@ -142,7 +145,7 @@ Add captured screenshots to `docs/screenshots/` before pushing to GitHub (or pas
 - [ ] **End-of-Trip Settlement**: Category Breakdown, Day-Wise Trend, Paid vs. Consumed charts, and minimized transfer list with `Settled` toggle.
 
 ### 2-Minute Demo Walkthrough
-1. **0:00–0:25 — Overview & Roles**: Start on the seeded *Amalfi & Coastal Tuscany* trip. Highlight the KPI cards, Liam (late joiner), Priya (early leaver), and switch **Acting as** between *Maya Patel (Trip Admin)* and *Arjun Nair (Member)* to show role-gated controls.
+1. **0:00–0:25 — Overview, Auth & Roles**: Sign in or continue as guest (or click **Load Demo Trip** for *Amalfi & Coastal Tuscany*). Highlight the KPI cards, Liam (late joiner), Priya (early leaver), and switch **Acting as** between *Maya Patel (Trip Admin)* and *Arjun Nair (Member)* to show role-gated controls.
 2. **0:25–0:55 — Multi-Stop Route Edits**: Open **Route**, click **Insert stop here** between Positano and Amalfi, add a scenic stop, and switch the leg mode to **Train**—showing instant map/timeline updates.
 3. **0:55–1:30 — Late Joiner, Override & Uneven Split**: Open **Log Expense**, enter `$10.00` split among 3 members (`$3.34 / $3.33 / $3.33` exact rounding), and show how dating an expense on Day 1 excludes Liam unless Maya (Trip Admin) toggles **Include anyway**.
 4. **1:30–2:00 — Multi-Currency & Smart Settlement**: Switch the currency selector from `EUR` to `USD`, then open **Settle Up** to showcase circular debt simplification, category/daily charts, **Mark as settled**, and **Copy Summary**.
