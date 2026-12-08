@@ -1,20 +1,27 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { FormEvent } from 'react';
 import { APIProvider } from '@vis.gl/react-google-maps';
+import type { User } from '@supabase/supabase-js';
 import {
   AlertTriangle,
   ArrowRightLeft,
   Check,
   Coins,
+  KeyRound,
+  LogIn,
+  LogOut,
   Plus,
   RefreshCw,
   RotateCcw,
   Sparkles,
   Ticket,
   UserCheck,
+  UserPlus,
   X,
 } from 'lucide-react';
 import * as api from './lib/api.ts';
 import { ApiError } from './lib/api.ts';
+import { getSupabaseClient, isSupabaseConfigured } from './lib/supabase.ts';
 import { getGoogleMapsApiKey } from './lib/mapsConfig.ts';
 import { DREAM_ROAD_POSTER } from './lib/travelMedia.ts';
 import {
@@ -88,7 +95,267 @@ function TripLoadingSkeleton() {
   );
 }
 
+interface AuthModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onAuthSuccess: (user: User | null) => void;
+}
+
+function AuthModal({ isOpen, onClose, onAuthSuccess }: AuthModalProps) {
+  const [mode, setMode] = useState<'login' | 'signup'>('login');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [guestLoading, setGuestLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [infoMsg, setInfoMsg] = useState<string | null>(null);
+
+  if (!isOpen) return null;
+
+  const supabase = getSupabaseClient();
+
+  async function handleEmailSubmit(e: FormEvent) {
+    e.preventDefault();
+    setErrorMsg(null);
+    setInfoMsg(null);
+
+    if (!supabase) {
+      setErrorMsg('Supabase Auth is not configured in this environment.');
+      return;
+    }
+
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail || !password) {
+      setErrorMsg('Please enter both an email address and password.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      if (mode === 'signup') {
+        const { data, error } = await supabase.auth.signUp({
+          email: trimmedEmail,
+          password,
+        });
+        if (error) {
+          setErrorMsg(error.message);
+          return;
+        }
+        if (data.session?.user) {
+          onAuthSuccess(data.session.user);
+          setEmail('');
+          setPassword('');
+          onClose();
+        } else {
+          setInfoMsg('Account created. You can now sign in with your email and password.');
+          setMode('login');
+        }
+      } else {
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email: trimmedEmail,
+          password,
+        });
+        if (error) {
+          setErrorMsg(error.message);
+          return;
+        }
+        onAuthSuccess(data.user ?? null);
+        setEmail('');
+        setPassword('');
+        onClose();
+      }
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Authentication failed.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleGuestSignIn() {
+    setErrorMsg(null);
+    setInfoMsg(null);
+
+    if (!supabase) {
+      setErrorMsg('Supabase Auth is not configured in this environment.');
+      return;
+    }
+
+    setGuestLoading(true);
+    try {
+      const { data, error } = await supabase.auth.signInAnonymously();
+      if (error) {
+        setErrorMsg(
+          error.message.includes('anonymous')
+            ? 'Guest sign-in is disabled in Supabase. Enable Anonymous Sign-Ins or use email/password.'
+            : error.message
+        );
+        return;
+      }
+      onAuthSuccess(data.user ?? null);
+      onClose();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Could not start guest session.');
+    } finally {
+      setGuestLoading(false);
+    }
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#261B15]/50 backdrop-blur-[2px] p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="auth-modal-title"
+    >
+      <div className="scrapbook-paper w-full max-w-md rounded-2xl p-6 space-y-5 shadow-xl border border-[#CBB799]">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#0F766E]">
+              <KeyRound className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Traveler Pass</span>
+            </span>
+            <h2 id="auth-modal-title" className="font-display text-xl font-bold text-[#261B15] mt-0.5">
+              {mode === 'login' ? 'Sign in to TripSplit' : 'Create your TripSplit account'}
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-xl text-[#5E4E42] hover:bg-[#EFE4D2] cursor-pointer"
+            aria-label="Close sign in dialog"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-[#EFE4D2] border border-[#D9C9B0]">
+          <button
+            type="button"
+            onClick={() => {
+              setMode('login');
+              setErrorMsg(null);
+              setInfoMsg(null);
+            }}
+            className={`min-h-[36px] rounded-lg text-xs font-semibold transition cursor-pointer ${
+              mode === 'login'
+                ? 'bg-[#FFFDF8] text-[#261B15] shadow-xs'
+                : 'text-[#66574C] hover:text-[#261B15]'
+            }`}
+          >
+            Sign In
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMode('signup');
+              setErrorMsg(null);
+              setInfoMsg(null);
+            }}
+            className={`min-h-[36px] rounded-lg text-xs font-semibold transition cursor-pointer ${
+              mode === 'signup'
+                ? 'bg-[#FFFDF8] text-[#261B15] shadow-xs'
+                : 'text-[#66574C] hover:text-[#261B15]'
+            }`}
+          >
+            Sign Up
+          </button>
+        </div>
+
+        {errorMsg && (
+          <div className="rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs text-rose-900">
+            {errorMsg}
+          </div>
+        )}
+
+        {infoMsg && (
+          <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 text-xs text-emerald-900">
+            {infoMsg}
+          </div>
+        )}
+
+        <form onSubmit={handleEmailSubmit} className="space-y-3.5">
+          <div>
+            <label htmlFor="auth-email" className="block text-xs font-semibold text-[#3D3027] mb-1">
+              Email
+            </label>
+            <input
+              id="auth-email"
+              type="email"
+              autoComplete="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="traveler@example.com"
+              className="w-full min-h-[40px] px-3 py-2 rounded-xl border border-[#CBB799] bg-[#FFFDF8] text-sm text-[#261B15] focus:outline-none focus:ring-2 focus:ring-[#0F766E]"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="auth-password"
+              className="block text-xs font-semibold text-[#3D3027] mb-1"
+            >
+              Password
+            </label>
+            <input
+              id="auth-password"
+              type="password"
+              autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+              required
+              minLength={6}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="At least 6 characters"
+              className="w-full min-h-[40px] px-3 py-2 rounded-xl border border-[#CBB799] bg-[#FFFDF8] text-sm text-[#261B15] focus:outline-none focus:ring-2 focus:ring-[#0F766E]"
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={submitting || guestLoading}
+            className="btn-ticket-ink w-full min-h-[42px] px-4 py-2 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-60 cursor-pointer"
+          >
+            {mode === 'login' ? (
+              <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
+            ) : (
+              <UserPlus className="w-3.5 h-3.5" aria-hidden="true" />
+            )}
+            <span>
+              {submitting
+                ? mode === 'login'
+                  ? 'Signing in...'
+                  : 'Creating account...'
+                : mode === 'login'
+                  ? 'Sign In with Email'
+                  : 'Create Account'}
+            </span>
+          </button>
+        </form>
+
+        <div className="pt-3 border-t border-[#DFD0B7] space-y-2">
+          <button
+            type="button"
+            onClick={handleGuestSignIn}
+            disabled={submitting || guestLoading}
+            className="btn-ticket-teal w-full min-h-[40px] px-4 py-2 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-60 cursor-pointer"
+          >
+            <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>{guestLoading ? 'Starting Guest Session...' : 'Continue as Guest'}</span>
+          </button>
+          <p className="text-[11px] text-[#66574C] text-center">
+            Guest sessions get a temporary account ID so your created or joined trips stay linked to you.
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function App() {
+  const [authUser, setAuthUser] = useState<User | null>(null);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+
   const [trips, setTrips] = useState<Trip[]>([]);
   const [activeTripId, setActiveTripId] = useState<string | null>(null);
   const [activeMemberByTrip, setActiveMemberByTrip] = useState<Record<string, string>>({});
@@ -120,6 +387,31 @@ export default function App() {
   const [editingMember, setEditingMember] = useState<TripMember | null>(null);
 
   const mapsApiKey = getGoogleMapsApiKey();
+  const supabaseReady = isSupabaseConfigured();
+
+  // Track Supabase Auth session
+  useEffect(() => {
+    const client = getSupabaseClient();
+    if (!client) return;
+
+    let active = true;
+    client.auth.getSession().then(({ data }) => {
+      if (active) {
+        setAuthUser(data.session?.user ?? null);
+      }
+    });
+
+    const { data: listener } = client.auth.onAuthStateChange((_event, session) => {
+      if (active) {
+        setAuthUser(session?.user ?? null);
+      }
+    });
+
+    return () => {
+      active = false;
+      listener.subscription.unsubscribe();
+    };
+  }, []);
 
   // Listen for Google Maps Demo Key quota / auth events
   useEffect(() => {
@@ -133,15 +425,19 @@ export default function App() {
     setLoadError(null);
     try {
       const knownIds = readKnownTripIds();
-      if (knownIds.length === 0) {
-        setTrips([]);
-        setActiveTripId(null);
-        return;
-      }
+      const userId = authUser?.id ?? null;
 
       const list = await api.fetchTrips();
       const allowedSet = new Set(knownIds);
-      const filtered = list.filter((t) => allowedSet.has(t.id));
+
+      const filtered = list.filter((t) => {
+        if (allowedSet.has(t.id)) return true;
+        if (userId && t.ownerId === userId) return true;
+        if (userId && Array.isArray(t.memberUserIds) && t.memberUserIds.includes(userId)) {
+          return true;
+        }
+        return false;
+      });
 
       setTrips(filtered);
       setActiveTripId((prev) => {
@@ -153,7 +449,7 @@ export default function App() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [authUser?.id]);
 
   useEffect(() => {
     loadAllTrips();
@@ -177,14 +473,22 @@ export default function App() {
   const activeMember = useMemo(() => {
     if (!activeTrip) return null;
     const savedId = activeMemberByTrip[activeTrip.id];
-    const found = savedId ? activeTrip.members.find((m) => m.id === savedId) : null;
+    const savedMember = savedId
+      ? activeTrip.members.find((m) => m.id === savedId) ?? null
+      : null;
+    if (savedMember) return savedMember;
+
+    if (authUser?.id) {
+      const matchedUserMember = activeTrip.members.find((m) => m.userId === authUser.id);
+      if (matchedUserMember) return matchedUserMember;
+    }
+
     return (
-      found ??
       activeTrip.members.find((m) => m.role === 'admin') ??
       activeTrip.members[0] ??
       null
     );
-  }, [activeTrip, activeMemberByTrip]);
+  }, [activeTrip, activeMemberByTrip, authUser?.id]);
 
   const displayCurrency: CurrencyCode = useMemo(() => {
     if (!activeTrip) return 'USD';
@@ -208,6 +512,23 @@ export default function App() {
       return prev.map((t) => (t.id === updated.id ? updated : t));
     });
   }, []);
+
+  async function handleSignOut() {
+    const client = getSupabaseClient();
+    if (!client) return;
+    setSigningOut(true);
+    setActionError(null);
+    try {
+      const { error } = await client.auth.signOut();
+      if (error) {
+        setActionError(error.message);
+      } else {
+        setAuthUser(null);
+      }
+    } finally {
+      setSigningOut(false);
+    }
+  }
 
   async function handleLoadDemoTrip() {
     setLoadingDemoTrip(true);
@@ -294,6 +615,12 @@ export default function App() {
   const actorId = activeMember?.id ?? '';
   const isAdmin = activeMember?.role === 'admin';
   const isPreviewConverted = Boolean(activeTrip && displayCurrency !== activeTrip.baseCurrency);
+
+  const authLabel = authUser
+    ? authUser.is_anonymous
+      ? `Guest (${authUser.id.slice(0, 6)})`
+      : authUser.email || `User (${authUser.id.slice(0, 6)})`
+    : 'Not signed in';
 
   async function handleApplyCurrencyAsBase() {
     if (!activeTrip || !isAdmin || displayCurrency === activeTrip.baseCurrency) return;
@@ -395,6 +722,37 @@ export default function App() {
                 <Ticket className="w-3.5 h-3.5 text-[#0F766E]" aria-hidden="true" />
                 <span>Join Code</span>
               </button>
+
+              {supabaseReady && (
+                <div className="inline-flex items-center gap-1.5">
+                  {authUser ? (
+                    <>
+                      <span className="min-h-[36px] px-2.5 py-1 rounded-xl bg-[#FFFDF8] border border-[#CBB799] text-xs font-medium text-[#3D3027] inline-flex items-center gap-1.5">
+                        <KeyRound className="w-3.5 h-3.5 text-[#0F766E]" aria-hidden="true" />
+                        <span className="truncate max-w-[160px]">{authLabel}</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleSignOut}
+                        disabled={signingOut}
+                        className="btn-kraft-tag min-h-[36px] px-3 py-1 rounded-xl text-xs font-semibold inline-flex items-center gap-1 disabled:opacity-60 cursor-pointer"
+                      >
+                        <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>{signingOut ? 'Signing out...' : 'Sign Out'}</span>
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setAuthModalOpen(true)}
+                      className="btn-kraft-tag min-h-[40px] px-3.5 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                    >
+                      <LogIn className="w-3.5 h-3.5 text-[#C84B31]" aria-hidden="true" />
+                      <span>Sign In / Guest</span>
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
 
             {activeTrip && activeMember && (
@@ -641,6 +999,16 @@ export default function App() {
               >
                 Join with Code
               </button>
+              {supabaseReady && !authUser && (
+                <button
+                  type="button"
+                  onClick={() => setAuthModalOpen(true)}
+                  className="btn-kraft-tag min-h-[44px] px-5 py-2.5 rounded-xl text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <LogIn className="w-4 h-4 text-[#C84B31]" aria-hidden="true" />
+                  <span>Sign In / Guest</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={handleLoadDemoTrip}
@@ -742,6 +1110,12 @@ export default function App() {
         )}
       </main>
 
+      <AuthModal
+        isOpen={authModalOpen}
+        onClose={() => setAuthModalOpen(false)}
+        onAuthSuccess={(user) => setAuthUser(user)}
+      />
+
       {/* Modals */}
       {activeTrip && (
         <>
@@ -817,46 +1191,42 @@ export default function App() {
         isOpen={createTripOpen}
         onClose={() => setCreateTripOpen(false)}
         onCreate={async (payload) => {
+          setActionError(null);
           const { trip, memberId } = await api.createTrip(payload);
+          rememberTripId(trip.id);
           applyUpdatedTrip(trip);
-          setActiveTripId(trip.id);
           setActiveMemberByTrip((prev) => ({ ...prev, [trip.id]: memberId }));
+          setActiveTripId(trip.id);
           setActiveTab('overview');
+          setCreateTripOpen(false);
         }}
       />
 
       <JoinTripModal
         isOpen={joinTripOpen}
-        initialCode={initialJoinCode}
+        initialJoinCode={initialJoinCode}
         onClose={() => {
           setJoinTripOpen(false);
-          if (window.location.search.includes('join=')) {
-            window.history.replaceState({}, '', window.location.pathname);
-          }
+          setInitialJoinCode(undefined);
         }}
         onJoin={async (payload) => {
+          setActionError(null);
           const { trip, memberId } = await api.joinTrip(payload);
+          rememberTripId(trip.id);
           applyUpdatedTrip(trip);
-          setActiveTripId(trip.id);
           setActiveMemberByTrip((prev) => ({ ...prev, [trip.id]: memberId }));
+          setActiveTripId(trip.id);
           setActiveTab('overview');
+          setJoinTripOpen(false);
+          setInitialJoinCode(undefined);
         }}
       />
     </div>
   );
 
-  if (mapsApiKey) {
-    return (
-      <APIProvider
-        apiKey={mapsApiKey}
-        libraries={['places', 'routes', 'marker']}
-        language="en"
-        region="US"
-      >
-        {workspace}
-      </APIProvider>
-    );
+  if (!mapsApiKey) {
+    return workspace;
   }
 
-  return workspace;
+  return <APIProvider apiKey={mapsApiKey}>{workspace}</APIProvider>;
 }
