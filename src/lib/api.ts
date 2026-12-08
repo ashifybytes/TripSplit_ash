@@ -11,8 +11,10 @@ import { ApiError } from './apiTypes.ts';
 import type { JoinCodePreview } from './apiTypes.ts';
 import { isSupabaseConfigured } from './supabase.ts';
 import {
+  getKnownTripIds,
   localFallbackRepository,
   mutators,
+  saveKnownTripId,
   supabaseRepository,
 } from './tripRepository.ts';
 
@@ -23,11 +25,16 @@ let useLocalFallbackMode = false;
 
 function shouldFallbackToLocal(err: unknown): boolean {
   if (err instanceof ApiError) {
-    // 404/405/502/503 without JSON API body indicates static hosting without Express /api
     return err.status === 404 || err.status === 405;
   }
-  // TypeError / network unreachable when no backend server is running
   return err instanceof TypeError || (err instanceof Error && /fetch|network/i.test(err.message));
+}
+
+function urlLooksStaticFallback(err: unknown): boolean {
+  if (err instanceof ApiError) {
+    return err.message.startsWith('API endpoint unavailable');
+  }
+  return true;
 }
 
 async function request<T>(
@@ -85,21 +92,31 @@ async function runWithBackend<T>(
   }
 }
 
-function urlLooksStaticFallback(err: unknown): boolean {
-  if (err instanceof ApiError) {
-    return err.message.startsWith('API endpoint unavailable');
-  }
-  return true;
-}
-
-export async function fetchTrips(): Promise<Trip[]> {
+export async function fetchTrips(userId?: string | null): Promise<Trip[]> {
   return runWithBackend(
-    () => supabaseRepository.fetchTrips(),
+    () => supabaseRepository.fetchTrips(userId),
     async () => {
-      const data = await request<{ trips: Trip[] }>('/api/trips');
+      const ids = getKnownTripIds();
+      const params = new URLSearchParams();
+      if (ids.length > 0) params.set('ids', ids.join(','));
+      if (userId) params.set('userId', userId);
+      const query = params.toString();
+      const data = await request<{ trips: Trip[] }>(query ? `/api/trips?${query}` : '/api/trips');
       return data.trips;
     },
-    () => localFallbackRepository.fetchTrips()
+    () => localFallbackRepository.fetchTrips(userId)
+  );
+}
+
+export async function loadDemoTrip(): Promise<Trip> {
+  return runWithBackend(
+    () => supabaseRepository.loadDemoTrip(),
+    async () => {
+      const data = await request<{ trip: Trip }>('/api/trips/demo', { method: 'POST' });
+      saveKnownTripId(data.trip.id);
+      return data.trip;
+    },
+    () => localFallbackRepository.loadDemoTrip()
   );
 }
 
@@ -127,40 +144,52 @@ export async function lookupTripByCode(joinCode: string): Promise<JoinCodePrevie
   );
 }
 
-export async function createTrip(payload: {
-  name: string;
-  origin: string;
-  destination: string;
-  startDate: string;
-  endDate: string;
-  baseCurrency: CurrencyCode;
-  adminName: string;
-  initialTravelMode: TravelMode;
-}): Promise<{ trip: Trip; memberId: string }> {
+export async function createTrip(
+  payload: {
+    name: string;
+    origin: string;
+    destination: string;
+    startDate: string;
+    endDate: string;
+    baseCurrency: CurrencyCode;
+    adminName: string;
+    initialTravelMode: TravelMode;
+  },
+  userId?: string | null
+): Promise<{ trip: Trip; memberId: string }> {
   return runWithBackend(
-    () => supabaseRepository.createTrip(payload),
-    () =>
-      request<{ trip: Trip; memberId: string }>('/api/trips', {
+    () => supabaseRepository.createTrip(payload, userId),
+    async () => {
+      const res = await request<{ trip: Trip; memberId: string }>('/api/trips', {
         method: 'POST',
-        body: JSON.stringify(payload),
-      }),
-    () => localFallbackRepository.createTrip(payload)
+        body: JSON.stringify({ ...payload, ownerUserId: userId ?? null }),
+      });
+      saveKnownTripId(res.trip.id);
+      return res;
+    },
+    () => localFallbackRepository.createTrip(payload, userId)
   );
 }
 
-export async function joinTrip(payload: {
-  joinCode: string;
-  name: string;
-  joinedAt?: string;
-}): Promise<{ trip: Trip; memberId: string }> {
+export async function joinTrip(
+  payload: {
+    joinCode: string;
+    name: string;
+    joinedAt?: string;
+  },
+  userId?: string | null
+): Promise<{ trip: Trip; memberId: string }> {
   return runWithBackend(
-    () => supabaseRepository.joinTrip(payload),
-    () =>
-      request<{ trip: Trip; memberId: string }>('/api/trips/join', {
+    () => supabaseRepository.joinTrip(payload, userId),
+    async () => {
+      const res = await request<{ trip: Trip; memberId: string }>('/api/trips/join', {
         method: 'POST',
-        body: JSON.stringify(payload),
-      }),
-    () => localFallbackRepository.joinTrip(payload)
+        body: JSON.stringify({ ...payload, userId: userId ?? null }),
+      });
+      saveKnownTripId(res.trip.id);
+      return res;
+    },
+    () => localFallbackRepository.joinTrip(payload, userId)
   );
 }
 

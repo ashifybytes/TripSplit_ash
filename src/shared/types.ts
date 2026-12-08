@@ -27,6 +27,7 @@ export type SplitMode = 'equal' | 'exact';
 
 export interface TripMember {
   id: string;
+  userId?: string | null;
   name: string;
   role: MemberRole;
   joinedAt: string;
@@ -74,6 +75,8 @@ export interface SettlementStatus {
 
 export interface Trip {
   id: string;
+  ownerId?: string | null;
+  memberUserIds?: string[];
   name: string;
   origin: string;
   destination: string;

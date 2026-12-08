@@ -291,6 +291,7 @@ export function ExpensesView({
                       <button
                         type="button"
                         onClick={() => setExpandedId(isExpanded ? null : expense.id)}
+                        aria-expanded={isExpanded}
                         className="text-xs font-semibold text-[#9E2A48] hover:text-[#781E37] inline-flex items-center gap-1 cursor-pointer"
                       >
                         <span>{isExpanded ? 'Hide split' : 'View split'}</span>

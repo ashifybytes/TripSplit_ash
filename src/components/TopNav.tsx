@@ -48,6 +48,7 @@ export function TopNav({
                   key={item.id}
                   type="button"
                   onClick={() => onSelectTab(item.id)}
+                  aria-current={isActive ? 'page' : undefined}
                   className={`relative px-4 h-10 flex items-center whitespace-nowrap shrink-0 rounded-t-xl border-x border-t transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BD384B] ${
                     isActive
                       ? 'bg-[#FDF9F1] border-[#D6C4A8] text-[#9E2A48] font-semibold translate-y-[1px] shadow-[0_-2px_6px_-2px_rgba(52,35,20,0.12)]'
@@ -95,6 +96,7 @@ export function TopNav({
                 key={item.id}
                 type="button"
                 onClick={() => onSelectTab(item.id)}
+                aria-current={isActive ? 'page' : undefined}
                 className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#BD384B] ${
                   isActive
                     ? 'text-[#9E2A48] bg-[#FDF9F1] border-t-2 border-[#BD384B]'

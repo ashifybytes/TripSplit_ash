@@ -11,7 +11,7 @@ import type {
   Trip,
   TripMember,
 } from '../shared/types.ts';
-import { TRAVEL_MODES } from './RoutePlannerView.tsx';
+import { TRAVEL_MODE_OPTIONS } from '../shared/travelModes.ts';
 import { PostageStampBadge, WashiTapeStrip } from './ScrapbookStickers.tsx';
 
 function toLocalInput(iso: string | null): string {
@@ -52,6 +52,15 @@ export function CreateTripModal({
   const [initialTravelMode, setInitialTravelMode] = useState<TravelMode>('car');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -216,7 +225,7 @@ export function CreateTripModal({
                 onChange={(e) => setInitialTravelMode(e.target.value as TravelMode)}
                 className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#CBB799] bg-[#FFFDF8] text-sm text-[#261B15] focus:outline-none focus:ring-2 focus:ring-[#BD384B]"
               >
-                {TRAVEL_MODES.map((m) => (
+                {TRAVEL_MODE_OPTIONS.map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.label}
                   </option>
@@ -287,6 +296,15 @@ export function JoinTripModal({
       handleLookup(initialCode);
     }
   }, [isOpen, initialCode]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -452,6 +470,15 @@ export function InviteShareModal({
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const shareUrl = `${window.location.origin}/?join=${encodeURIComponent(trip.joinCode)}`;
@@ -579,6 +606,15 @@ export function TripSettingsModal({
       setError(null);
     }
   }, [isOpen, trip]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -823,6 +859,15 @@ export function MemberManageModal({
       setLeftLocal(`${trip.endDate}T18:00`);
     }
   }, [isOpen, editingMember, trip]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
