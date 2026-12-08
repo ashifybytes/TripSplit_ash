@@ -43,13 +43,33 @@ interface SupabaseTripRow {
   closed_at: string | null;
   version: number;
   updated_at: string;
+  owner_id?: string | null;
+  member_user_ids?: string[] | null;
   members: TripMember[];
   stops: RouteStop[];
   expenses: Expense[];
   settled_transfers: Record<string, { settledAt: string; settledByMemberId: string }>;
 }
 
+function normalizeUserIds(ids: unknown): string[] {
+  if (!Array.isArray(ids)) return [];
+  const seen = new Set<string>();
+  for (const item of ids) {
+    if (typeof item === 'string' && item.trim()) {
+      seen.add(item.trim());
+    }
+  }
+  return Array.from(seen);
+}
+
 function rowToTrip(row: SupabaseTripRow): Trip {
+  const members = Array.isArray(row.members) ? row.members : [];
+  const memberUserIds = normalizeUserIds([
+    ...(row.member_user_ids ?? []),
+    ...(row.owner_id ? [row.owner_id] : []),
+    ...members.map((m) => m.userId).filter((id): id is string => Boolean(id)),
+  ]);
+
   return {
     id: row.id,
     name: row.name,
@@ -64,7 +84,9 @@ function rowToTrip(row: SupabaseTripRow): Trip {
     closedAt: row.closed_at,
     version: row.version ?? 1,
     updatedAt: row.updated_at,
-    members: Array.isArray(row.members) ? row.members : [],
+    ownerId: row.owner_id ?? null,
+    memberUserIds,
+    members,
     stops: Array.isArray(row.stops) ? row.stops : [],
     expenses: Array.isArray(row.expenses) ? row.expenses : [],
     settledTransfers: row.settled_transfers ?? {},
@@ -72,6 +94,12 @@ function rowToTrip(row: SupabaseTripRow): Trip {
 }
 
 function tripToRow(trip: Trip): SupabaseTripRow {
+  const memberUserIds = normalizeUserIds([
+    ...(trip.memberUserIds ?? []),
+    ...(trip.ownerId ? [trip.ownerId] : []),
+    ...trip.members.map((m) => m.userId).filter((id): id is string => Boolean(id)),
+  ]);
+
   return {
     id: trip.id,
     name: trip.name,
@@ -86,11 +114,25 @@ function tripToRow(trip: Trip): SupabaseTripRow {
     closed_at: trip.closedAt,
     version: trip.version,
     updated_at: trip.updatedAt,
+    owner_id: trip.ownerId ?? null,
+    member_user_ids: memberUserIds,
     members: trip.members,
     stops: trip.stops,
     expenses: trip.expenses,
     settled_transfers: trip.settledTransfers,
   };
+}
+
+async function getCurrentAuthUserId(): Promise<string | null> {
+  const client = getSupabaseClient();
+  if (!client) return null;
+  try {
+    const { data, error } = await client.auth.getUser();
+    if (error) return null;
+    return data.user?.id ?? null;
+  } catch {
+    return null;
+  }
 }
 
 function uid(prefix: string): string {
@@ -165,16 +207,19 @@ function assertVersion(trip: Trip, expectedVersion?: number): void {
   }
 }
 
-export function buildNewTrip(payload: {
-  name: string;
-  origin: string;
-  destination: string;
-  startDate: string;
-  endDate: string;
-  baseCurrency: CurrencyCode;
-  adminName: string;
-  initialTravelMode: TravelMode;
-}): { trip: Trip; memberId: string } {
+export function buildNewTrip(
+  payload: {
+    name: string;
+    origin: string;
+    destination: string;
+    startDate: string;
+    endDate: string;
+    baseCurrency: CurrencyCode;
+    adminName: string;
+    initialTravelMode: TravelMode;
+  },
+  ownerUserId?: string | null
+): { trip: Trip; memberId: string } {
   const name = sanitizeString(payload.name, 100);
   const origin = sanitizeString(payload.origin, 80);
   const destination = sanitizeString(payload.destination, 80);
@@ -200,6 +245,7 @@ export function buildNewTrip(payload: {
   const nowIso = new Date().toISOString();
   const startIso = `${startDate}T08:00:00.000Z`;
   const coverIndex = Math.floor(Math.random() * COVER_IMAGES.length);
+  const normalizedUserId = ownerUserId && ownerUserId.trim() ? ownerUserId.trim() : null;
 
   const trip: Trip = {
     id: uid('trip'),
@@ -215,6 +261,8 @@ export function buildNewTrip(payload: {
     closedAt: null,
     version: 1,
     updatedAt: nowIso,
+    ownerId: normalizedUserId,
+    memberUserIds: normalizedUserId ? [normalizedUserId] : [],
     members: [
       {
         id: adminId,
@@ -223,6 +271,7 @@ export function buildNewTrip(payload: {
         joinedAt: startIso,
         leftAt: null,
         color: MEMBER_COLORS[0],
+        ...(normalizedUserId ? { userId: normalizedUserId } : {}),
       },
     ],
     stops: [
@@ -269,16 +318,37 @@ function toPreview(trip: Trip): JoinCodePreview {
 
 // Pure deterministic mutators shared across Supabase and Local Fallback stores
 export const mutators = {
-  join(trip: Trip, payload: { name: string; joinedAt?: string }): { trip: Trip; memberId: string } {
+  join(
+    trip: Trip,
+    payload: { name: string; joinedAt?: string; userId?: string | null }
+  ): { trip: Trip; memberId: string } {
     const memberName = sanitizeString(payload.name, 60);
     if (!memberName) {
       throw new ApiError('Your display name is required.', 400);
     }
-    const existing = trip.members.find((m) => m.name.toLowerCase() === memberName.toLowerCase());
+
+    const normalizedUserId =
+      payload.userId && payload.userId.trim() ? payload.userId.trim() : null;
+    const next = structuredClone(trip);
+    next.memberUserIds = normalizeUserIds([
+      ...(next.memberUserIds ?? []),
+      ...(next.ownerId ? [next.ownerId] : []),
+      ...(normalizedUserId ? [normalizedUserId] : []),
+    ]);
+
+    const existing =
+      (normalizedUserId
+        ? next.members.find((m) => m.userId === normalizedUserId)
+        : undefined) ??
+      next.members.find((m) => m.name.toLowerCase() === memberName.toLowerCase());
+
     if (existing) {
-      return { trip, memberId: existing.id };
+      if (normalizedUserId && !existing.userId) {
+        existing.userId = normalizedUserId;
+      }
+      return { trip: next, memberId: existing.id };
     }
-    if (trip.status === 'closed') {
+    if (next.status === 'closed') {
       throw new ApiError('This trip is already closed for new members.', 400);
     }
 
@@ -288,7 +358,6 @@ export const mutators = {
         : new Date().toISOString();
 
     const memberId = uid('mem');
-    const next = structuredClone(trip);
     next.members.push({
       id: memberId,
       name: memberName,
@@ -296,6 +365,7 @@ export const mutators = {
       joinedAt,
       leftAt: null,
       color: MEMBER_COLORS[next.members.length % MEMBER_COLORS.length],
+      ...(normalizedUserId ? { userId: normalizedUserId } : {}),
     });
     return { trip: next, memberId };
   },
@@ -928,7 +998,8 @@ export const supabaseRepository = {
   async createTrip(payload: Parameters<typeof buildNewTrip>[0]): Promise<{ trip: Trip; memberId: string }> {
     const client = getSupabaseClient();
     if (!client) throw new ApiError('Supabase client is not configured.', 500);
-    const { trip, memberId } = buildNewTrip(payload);
+    const userId = await getCurrentAuthUserId();
+    const { trip, memberId } = buildNewTrip(payload, userId);
     const { data, error } = await client
       .from('trips')
       .insert(tripToRow(trip))
@@ -967,7 +1038,6 @@ export const supabaseRepository = {
       if (data) {
         return rowToTrip(data as SupabaseTripRow);
       }
-      // Version changed concurrently between read and write
       if (!options?.retryOnConflict || attempt === maxAttempts - 1) {
         const latest = await this.fetchTrip(tripId).catch(() => undefined);
         throw new ApiError(
@@ -981,13 +1051,18 @@ export const supabaseRepository = {
     throw new ApiError('Unable to save update due to concurrent edits.', 409);
   },
 
-  async joinTrip(payload: { joinCode: string; name: string; joinedAt?: string }): Promise<{ trip: Trip; memberId: string }> {
+  async joinTrip(payload: {
+    joinCode: string;
+    name: string;
+    joinedAt?: string;
+  }): Promise<{ trip: Trip; memberId: string }> {
     const preview = await this.lookupTripByCode(payload.joinCode);
+    const userId = await getCurrentAuthUserId();
     let assignedMemberId = '';
     const updated = await this.mutateWithCas(
       preview.id,
       (latest) => {
-        const res = mutators.join(latest, payload);
+        const res = mutators.join(latest, { ...payload, userId });
         assignedMemberId = res.memberId;
         return res.trip;
       },
@@ -1098,7 +1173,8 @@ export const localFallbackRepository = {
 
   async createTrip(payload: Parameters<typeof buildNewTrip>[0]): Promise<{ trip: Trip; memberId: string }> {
     return withLocalLock(async () => {
-      const { trip, memberId } = buildNewTrip(payload);
+      const userId = await getCurrentAuthUserId();
+      const { trip, memberId } = buildNewTrip(payload, userId);
       const trips = readLocalTrips();
       trips.unshift(trip);
       writeLocalTrips(trips, trip);
@@ -1120,11 +1196,16 @@ export const localFallbackRepository = {
     });
   },
 
-  async joinTrip(payload: { joinCode: string; name: string; joinedAt?: string }): Promise<{ trip: Trip; memberId: string }> {
+  async joinTrip(payload: {
+    joinCode: string;
+    name: string;
+    joinedAt?: string;
+  }): Promise<{ trip: Trip; memberId: string }> {
     const preview = await this.lookupTripByCode(payload.joinCode);
+    const userId = await getCurrentAuthUserId();
     let assignedMemberId = '';
     const updated = await this.mutateTrip(preview.id, (latest) => {
-      const res = mutators.join(latest, payload);
+      const res = mutators.join(latest, { ...payload, userId });
       assignedMemberId = res.memberId;
       return res.trip;
     });
