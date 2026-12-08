@@ -32,6 +32,7 @@ export interface TripMember {
   joinedAt: string;
   leftAt: string | null;
   color: string;
+  userId?: string | null;
 }
 
 export interface RouteStop {
@@ -85,6 +86,8 @@ export interface Trip {
   closedAt: string | null;
   version: number;
   updatedAt: string;
+  ownerId?: string | null;
+  memberUserIds?: string[];
   members: TripMember[];
   stops: RouteStop[];
   expenses: Expense[];
